@@ -207,7 +207,15 @@ i18n-datetime = [
 json = []
 mode = ["libc", "quoting-style", "rustix/process"]
 numeric-str-cmp = ["i18n-decimal"]
-perms = ["entries", "fs", "safe-traversal", "walkdir"]
+perms = [
+  "entries",
+  "fs",
+  "safe-traversal",
+  "walkdir",
+  "windows-sys/Win32_Security",
+  "windows-sys/Win32_Security_Authorization",
+  "windows-sys/Win32_Storage_FileSystem",
+]
 buf-copy = ["pipes"]
 parser-num = ["extendedbigdecimal", "num-traits"]
 parser-size = ["parser-num", "procfs"]

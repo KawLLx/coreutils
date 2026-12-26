@@ -606,6 +606,11 @@ fn test_ls_devices() {
 #[cfg(feature = "chmod")]
 #[test]
 fn test_ls_io_errors() {
+    #[cfg(windows)]
+    if crate::test_chmod_windows::is_administrator() {
+        println!("test skipped: administrators can open every directory");
+        return;
+    }
     let scene = TestScenario::new(util_name!());
     let at = &scene.fixtures;
     at.mkdir("some-dir1");

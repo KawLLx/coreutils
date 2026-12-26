@@ -46,6 +46,8 @@ pub mod i18n;
 pub mod json;
 #[cfg(feature = "lines")]
 pub mod lines;
+#[cfg(feature = "mode")]
+pub mod mode;
 #[cfg(feature = "numeric-str-cmp")]
 pub mod numeric_str_cmp;
 #[cfg(any(
@@ -75,14 +77,15 @@ pub mod version_cmp;
 pub mod zeroed_alloc;
 
 // * (platform-specific) feature-gated modules
-// ** non-windows (i.e. Unix + Fuchsia)
-#[cfg(all(not(windows), feature = "mode"))]
-pub mod mode;
-
 // ** unix-only
 #[cfg(all(unix, feature = "entries"))]
 pub mod entries;
+#[cfg(all(any(unix, windows), feature = "perms"))]
+pub mod perm_args;
 #[cfg(all(unix, feature = "perms"))]
+pub mod perms;
+#[cfg(all(windows, feature = "perms"))]
+#[path = "features/perms_windows.rs"]
 pub mod perms;
 #[cfg(all(feature = "pipes", any(target_os = "linux", target_os = "android")))]
 pub mod pipes;

@@ -676,7 +676,12 @@ fn is_writable_metadata(metadata: &Metadata) -> bool {
     (mode & 0o200) > 0
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn is_writable_metadata(metadata: &Metadata) -> bool {
+    !metadata.permissions().readonly()
+}
+
+#[cfg(not(any(unix, windows)))]
 fn is_writable_metadata(_metadata: &Metadata) -> bool {
     true
 }

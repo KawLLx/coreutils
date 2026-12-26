@@ -705,7 +705,7 @@ fn test_descend_directory() {
     assert!(!at.file_exists(file_2));
 }
 
-#[cfg(feature = "chmod")]
+#[cfg(all(unix, feature = "chmod"))]
 #[test]
 fn test_prompts() {
     use std::io::Write;

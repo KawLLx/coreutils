@@ -42,9 +42,13 @@ mod test_chcon;
 #[path = "by-util/test_chgrp.rs"]
 mod test_chgrp;
 
-#[cfg(feature = "chmod")]
+#[cfg(all(unix, feature = "chmod"))]
 #[path = "by-util/test_chmod.rs"]
 mod test_chmod;
+
+#[cfg(all(windows, feature = "chmod"))]
+#[path = "by-util/test_chmod_windows.rs"]
+mod test_chmod_windows;
 
 #[cfg(feature = "chown")]
 #[path = "by-util/test_chown.rs"]

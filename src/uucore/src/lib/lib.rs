@@ -69,6 +69,8 @@ pub use crate::features::hardware;
 pub use crate::features::i18n;
 #[cfg(feature = "lines")]
 pub use crate::features::lines;
+#[cfg(feature = "mode")]
+pub use crate::features::mode;
 #[cfg(feature = "numeric-str-cmp")]
 pub use crate::features::numeric_str_cmp;
 #[cfg(any(
@@ -101,13 +103,10 @@ pub use crate::features::zeroed_alloc;
 pub use crate::features::{char_width, diagnostics};
 
 // * (platform-specific) feature-gated modules
-// ** non-windows (i.e. Unix + Fuchsia)
-#[cfg(all(not(windows), feature = "mode"))]
-pub use crate::features::mode;
 // ** unix-only
 #[cfg(all(unix, feature = "entries"))]
 pub use crate::features::entries;
-#[cfg(all(unix, feature = "perms"))]
+#[cfg(all(any(unix, windows), feature = "perms"))]
 pub use crate::features::perms;
 #[cfg(all(feature = "pipes", any(target_os = "linux", target_os = "android")))]
 pub use crate::features::pipes;

@@ -10,9 +10,6 @@
 use std::ffi::OsString;
 use std::ops::Range;
 
-#[cfg(windows)]
-use libc::umask;
-
 use crate::quoting_style::escape_control_chars;
 use crate::translate;
 
@@ -423,17 +420,10 @@ pub fn get_umask() -> u32 {
         mask.bits() as u32
     }
 
-    #[cfg(windows)]
-    {
-        // SAFETY: umask always succeeds and doesn't operate on memory. Races are
-        // possible but it can't violate Rust's guarantees.
-        let mask = unsafe { umask(0) };
-        unsafe { umask(mask) };
-        mask as u32
-    }
-
-    // WASI has no umask; return a typical default (022).
-    #[cfg(not(any(unix, windows)))]
+    // WASI has no umask, and that of the C runtime on Windows is always 0 at
+    // startup, which would have `chmod +w` let everybody write. Return a
+    // typical default (022).
+    #[cfg(not(unix))]
     {
         0o022
     }

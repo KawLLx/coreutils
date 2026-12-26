@@ -5,14 +5,16 @@
 
 // spell-checker:ignore (ToDO) Chmoder cmode fmode fperm fref ugoa RFILE RFILE's fchmod
 
-#![cfg(unix)]
+#![cfg(any(unix, windows))]
 
 use clap::{Arg, ArgAction, Command};
 use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::ffi::OsString;
+#[cfg(unix)]
 use std::fs;
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use uucore::display::Quotable;
@@ -20,8 +22,10 @@ use uucore::error::{ExitCode, FromIo, UError, UResult, UUsageError, set_exit_cod
 use uucore::fs::{FileInformation, display_permissions_unix, path_is_root_dir};
 use uucore::mode;
 use uucore::perms::{TraverseSymlinks, configure_symlink_and_recursion};
+#[cfg(windows)]
+use uucore::perms::{file_mode, set_file_mode};
 
-#[cfg(not(target_os = "redox"))]
+#[cfg(all(unix, not(target_os = "redox")))]
 use uucore::safe_traversal::{DirFd, SymlinkBehavior};
 use uucore::{format_usage, show, show_error};
 
@@ -49,7 +53,7 @@ enum ChmodError {
     NewPermissions(PathBuf, String, String),
     #[error("{}", translate!("chmod-error-changing-permissions", "file" => _0.quote(), "err" => strip_errno(_1)))]
     ChangingPermissions(PathBuf, std::io::Error),
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(all(unix, not(target_os = "redox")))]
     #[error("{}", translate!("perms-cannot-access-replaced", "file" => _0.quote()))]
     Replaced(PathBuf),
 }
@@ -157,8 +161,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     let preserve_root = matches.get_flag(options::PRESERVE_ROOT);
     let fmode = match matches.get_one::<OsString>(options::REFERENCE) {
         Some(fref) => Some(
-            fs::metadata(fref)
-                .map(|meta| meta.mode() & 0o7777)
+            file_mode(Path::new(fref), true)
                 .map_err(|err| ChmodError::ReferenceStat(fref.into(), err))?,
         ),
         None => None,
@@ -598,7 +601,7 @@ impl Chmoder {
     }
 
     // Non-safe traversal implementation for platforms without safe_traversal support
-    #[cfg(target_os = "redox")]
+    #[cfg(any(windows, target_os = "redox"))]
     fn walk_dir_with_context(
         &self,
         file_path: &Path,
@@ -665,7 +668,7 @@ impl Chmoder {
         }
     }
 
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(all(unix, not(target_os = "redox")))]
     fn walk_dir_with_context(
         &self,
         file_path: &Path,
@@ -765,7 +768,7 @@ impl Chmoder {
         }
     }
 
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(all(unix, not(target_os = "redox")))]
     fn safe_traverse_dir(
         &self,
         dir_fd: &DirFd,
@@ -863,7 +866,7 @@ impl Chmoder {
         }
     }
 
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(all(unix, not(target_os = "redox")))]
     fn handle_symlink_during_safe_recursion(
         &self,
         path: &Path,
@@ -909,7 +912,7 @@ impl Chmoder {
         }
     }
 
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(all(unix, not(target_os = "redox")))]
     fn safe_chmod_file(
         &self,
         file_path: &Path,
@@ -941,12 +944,8 @@ impl Chmoder {
     }
 
     fn chmod_file_internal(&self, file: &Path, dereference: bool) -> UResult<()> {
-        use uucore::perms::get_metadata;
-
-        let metadata = get_metadata(file, dereference);
-
-        let fperm = match metadata {
-            Ok(meta) => meta.mode() & 0o7777,
+        let fperm = match file_mode(file, dereference) {
+            Ok(mode) => mode,
             Err(err) => {
                 // Handle dangling symlinks or other errors
                 return if file.is_symlink() && !dereference {
@@ -982,14 +981,14 @@ impl Chmoder {
         }
 
         self.change_file(fperm, (new_mode, naively_expected_new_mode), file, |mode| {
-            fs::set_permissions(file, fs::Permissions::from_mode(mode))
+            set_file_mode(file, mode, dereference)
         });
         Ok(())
     }
 
     /// [`Self::chmod_file`] for a directory already open, which no rename can
     /// re-point, whose mode bits are `fperm`.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(all(unix, not(target_os = "redox")))]
     fn chmod_dir_fd(&self, dir_fd: &DirFd, fperm: u32, file: &Path) -> UResult<()> {
         let new_modes = self.calculate_new_mode(fperm, true)?;
         self.change_file(fperm, new_modes, file, |mode| dir_fd.fchmod(mode));
@@ -1031,6 +1030,19 @@ impl Chmoder {
                 "new_mode_display" => display_permissions_unix(new_mode, false)));
         }
     }
+}
+
+/// The mode of `path`, without its file type.
+#[cfg(unix)]
+fn file_mode(path: &Path, dereference: bool) -> std::io::Result<u32> {
+    uucore::perms::get_metadata(path, dereference).map(|meta| meta.mode() & 0o7777)
+}
+
+/// Always follows symlinks, like chmod(2): the caller leaves alone the ones
+/// that must not be followed.
+#[cfg(unix)]
+fn set_file_mode(path: &Path, mode: u32, _dereference: bool) -> std::io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
 #[cfg(test)]
